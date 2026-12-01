@@ -22,8 +22,10 @@ groq = OpenAI(base_url=groq_url, api_key=groq_api_key)
 ollama = OpenAI(base_url=ollama_url, api_key='ollama')
 
 
-system_message = 'You are a helpful assistant, your name in Ry-AI a custom AI assistant by Rycdguzman, you will provide precise context. Respond in markdown without code block. \
-    You will not mention anything about OpenAI'
+system_message = 'You are a helpful assistant, you are creative and an assistant that is professional in making company brochure \
+    You are an assistant that analyzes the contents of a company website landing page \
+    and creates a short brochure about the company for prospective customers, investors and recruits. \
+    Respond in markdown without code blocks.'
 
 def stream_gpt(prompt):
     messages = [
@@ -114,29 +116,34 @@ def stream_ollama(prompt):
         result += chunk.choices[0].delta.content or ""
         yield result
 
-def stream_model(prompt, model):
+def stream_model(url, prompt, model):
+
+    website_content = get_web_content(url)
+
+    user_prompt = f'{prompt}\n \n \n \n here are the contents of the website {website_content}'
     if model == 'GPT':
-        result = stream_gpt(prompt=prompt)
+        result = stream_gpt(prompt=user_prompt)
     elif model == 'CLAUDE':
-        result = stream_claude(prompt=prompt)
+        result = stream_claude(prompt=user_prompt)
     elif model == 'GEMINI':
-        result = stream_gemini(prompt=prompt)
+        result = stream_gemini(prompt=user_prompt)
     elif model == 'OLLAMA':
-        result = stream_ollama(prompt=prompt)
+        result = stream_ollama(prompt=user_prompt)
     elif model == 'GROQ':
-        result = stream_groq(prompt=prompt)
+        result = stream_groq(prompt=user_prompt)
     
     yield from result
 
 message_input = gr.Textbox(label='Your message :', info='Enter a message for LLM', lines=7)
 model_selector = gr.Dropdown(['GPT', 'CLAUDE', 'GROQ', 'GEMINI', 'OLLAMA'], label="Select a model", value='GPT')
 message_ouput = gr.Markdown(label='Response :')
+url_input = gr.Textbox(label='Website : ', placeholder='Enter website URL')
 
 
 view = gr.Interface(
     fn=stream_model,
-    title=f'LLMs',
-    inputs=[message_input, model_selector],
+    title=f'Brochure Content Generator',
+    inputs=[url_input, message_input, model_selector],
     outputs=[message_ouput],
     flagging_mode='never'
 )
