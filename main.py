@@ -10,10 +10,10 @@ anthropic_api_key = os.getenv('ANTHROPIC_API_KEY')
 gemini_api_key = os.getenv('GOOGLE_API_KEY')
 groq_api_key = os.getenv('GROQ_API_KEY')
 
-anthropic_url = 'https://api.anthropic.com'
-gemini_url = 'https://generativelanguage.googleapis.com/v1/interactions'
+anthropic_url = 'https://api.anthropic.com/v1/'
+gemini_url = 'https://generativelanguage.googleapis.com/v1beta/openai'
 groq_url = 'https://api.groq.com/openai/v1'
-ollama_url = 'http://localhost:11434/'
+ollama_url = 'http://localhost:11434/v1/'
 
 openai = OpenAI()
 claude = OpenAI(base_url=anthropic_url, api_key=anthropic_api_key)
@@ -43,22 +43,89 @@ def stream_gpt(prompt):
         result += chunk.choices[0].delta.content or ""
         yield result
 
-def stream_claude(propmt):
-    pass
+def stream_claude(prompt):
+    messages = [
+        {'role' : 'system', 'content' : system_message},
+        {'role' : 'user', 'content' : prompt}
+    ]
+
+    stream = claude.chat.completions.create(
+        model='claude-haiku-5-5',
+        reasoning_effort='low',
+        messages=messages,
+        stream=True
+    )
+
+    result = ""
+    for chunk in stream:
+        result += chunk.choices[0].delta.content or ""
+        yield result
 
 def stream_gemini(prompt):
-    pass
+    messages = [
+        {'role' : 'system', 'content' : system_message},
+        {'role' : 'user', 'content' : prompt}
+    ]
+
+    stream = gemini.chat.completions.create(
+        model='gemini-4-hydrogen',
+        reasoning_effort='none',
+        messages=messages,
+        stream=True
+    )
+
+    result = ""
+    for chunk in stream:
+        result += chunk.choices[0].delta.content or ""
+        yield result
 
 def stream_groq(prompt):
-    pass
+    messages = [
+        {'role' : 'system', 'content' : system_message},
+        {'role' : 'user', 'content' : prompt}
+    ]
 
-def stream_ollama(propmt):
-    pass
+    stream = groq.chat.completions.create(
+        model='openai/gpt-oss-120b',
+        reasoning_effort='low',
+        messages=messages,
+        stream=True
+    )
+
+    result = ""
+    for chunk in stream:
+        result += chunk.choices[0].delta.content or ""
+        yield result
+
+def stream_ollama(prompt):
+    messages = [
+        {'role' : 'system', 'content' : system_message},
+        {'role' : 'user', 'content' : prompt}
+    ]
+
+    stream = ollama.chat.completions.create(
+        model='llama3.2:latest',
+        messages=messages,
+        stream=True
+    )
+
+    result = ""
+    for chunk in stream:
+        result += chunk.choices[0].delta.content or ""
+        yield result
 
 def stream_model(prompt, model):
     if model == 'GPT':
         result = stream_gpt(prompt=prompt)
-
+    elif model == 'CLAUDE':
+        result = stream_claude(prompt=prompt)
+    elif model == 'GEMINI':
+        result = stream_gemini(prompt=prompt)
+    elif model == 'OLLAMA':
+        result = stream_ollama(prompt=prompt)
+    elif model == 'GROQ':
+        result = stream_groq(prompt=prompt)
+    
     yield from result
 
 message_input = gr.Textbox(label='Your message :', info='Enter a message for LLM', lines=7)
@@ -68,7 +135,7 @@ message_ouput = gr.Markdown(label='Response :')
 
 view = gr.Interface(
     fn=stream_model,
-    title='LLMs',
+    title=f'LLMs',
     inputs=[message_input, model_selector],
     outputs=[message_ouput],
     flagging_mode='never'
